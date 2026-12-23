@@ -15,7 +15,8 @@ Hosts need Talos v1.15 or later.
 
 - Live tables of VMs, disks, storage pools, volumes, images and hosts, across several nodes
 - Serial logs, serial console, VNC and screenshots
-- Start, stop and reboot, with confirmation
+- Start, stop, reboot and delete, with confirmation
+- Save a VM's config to a file
 - Any other Talos resource, by the names `talosctl get` uses
 
 This is an independent project, not affiliated with Sidero Labs or k9s.
@@ -32,7 +33,7 @@ Or, from a clone, `go install .`. It needs the Go version in `go.mod`.
     t9s -context lab -n 10.0.0.5,10.0.0.6
     t9s -readonly -c disks
 
-`t9s -h` lists all flags. `-readonly` disables start, stop and reboot.
+`t9s -h` lists all flags. `-readonly` disables start, stop, reboot and delete.
 
 ## Views
 
@@ -42,7 +43,7 @@ Or, from a clone, `go install .`. It needs the Go version in `go.mod`.
 | `:disks [vm]` | VM disks |
 | `:profiles` | VM hardware profiles |
 | `:pools`, `:volumes [pool]` | storage pools and their volumes |
-| `:libraries`, `:images [library]` | content libraries and their images |
+| `:libraries` or `:contentstores`, `:images [library]` | content libraries and their images |
 | `:nodes`, `:node <address>\|all` | hosts, or switch host |
 | `:contexts`, `:ctx <name>` | talosconfig contexts, or switch context |
 | `:vnc` | open VNC proxies |
@@ -62,9 +63,17 @@ Press `?` for the keys of the current view.
 | `c` | serial console, `Ctrl-]` returns; needs `talosctl` in your `PATH` |
 | `v` | VNC proxy on a local port |
 | `p` | save a screenshot in the current directory |
+| `Ctrl-S` | save the VM's config in the current directory |
+| `Ctrl-D` | delete the VM; asks first and offers to save its config |
 | `S` `T` `K` `R` | start, stop, force stop, reboot; each asks first |
 
 Start and stop override the machine config until the host reboots. The DESIRED column marks an override with `*`.
+
+A saved config is a `VirtualMachineConfig` document. It includes any cloud-init secrets, so only you can read the file. To create the VM again:
+
+    talosctl patch machineconfig --nodes <host> --patch @web-20260102-150405.000.yaml
+
+Deleting removes that document from the host's machine config. Talos turns the VM off at once and keeps its disk files in the storage pool. A new VM with the same VM and disk names in the same pool uses them again.
 
 ## Roles
 
@@ -74,7 +83,7 @@ Start and stop override the machine config until the host reboots. The DESIRED c
 
 ## Status
 
-Early. Viewing, logs and screenshots were tried on a Talos v1.15.0-rc.0 host. Power actions and VNC have only been tested against a fake server, and Omni contexts have not been tested.
+Early. Viewing, logs and screenshots were tried on a Talos v1.15.0-rc.0 host. Power actions and VNC have only been tested against a fake server, deleting only as a dry run on a real host, and Omni contexts have not been tested.
 
 ## Code
 

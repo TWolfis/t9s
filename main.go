@@ -49,7 +49,7 @@ func run() error {
 	flag.Var(&nodes, "nodes", "same as -n")
 	flag.Var(&endpoints, "e", "`endpoints` to connect to, comma-separated")
 	flag.Var(&endpoints, "endpoints", "same as -e")
-	flag.BoolVar(&cfg.ReadOnly, "readonly", false, "disable start, stop and reboot")
+	flag.BoolVar(&cfg.ReadOnly, "readonly", false, "disable start, stop, reboot and delete")
 	flag.DurationVar(&cfg.Refresh, "refresh", 2*time.Second, "refresh `interval`")
 	flag.StringVar(&cfg.Command, "c", "", "`view` to open first, such as disks")
 	flag.BoolVar(&showVersion, "version", false, "print the version")

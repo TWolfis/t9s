@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -75,13 +73,13 @@ func (s *Session) Logs(ctx context.Context, node, vm string, tail int32, w io.Wr
 }
 
 // Screenshot saves the display of a VM as a new PNG file in dir and returns its path.
-func (s *Session) Screenshot(ctx context.Context, node, vm, dir string) (path string, err error) {
+func (s *Session) Screenshot(ctx context.Context, node, vm, dir string) (string, error) {
 	ctx, cancel := context.WithTimeout(OnNode(ctx, node), time.Minute)
 	defer cancel()
 
-	// The name comes from the node, so do not let it choose a directory.
-	if vm == "" || vm != filepath.Base(vm) || strings.HasPrefix(vm, ".") {
-		return "", fmt.Errorf("unsafe VM name %q", vm)
+	// Check before asking the node for an image.
+	if err := safeName(vm); err != nil {
+		return "", err
 	}
 
 	stream, err := s.Client.HypervisorService().Screenshot(ctx, &machine.VirtualMachineScreenshotRequest{Name: vm})
@@ -95,25 +93,7 @@ func (s *Session) Screenshot(ctx context.Context, node, vm, dir string) (path st
 	}
 	defer r.Close() //nolint:errcheck
 
-	path = filepath.Join(dir, vm+"-"+time.Now().Format("20060102-150405.000")+".png")
-
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return "", err
-	}
-
-	n, err := io.Copy(f, r)
-	if err == nil && n == 0 {
-		err = errors.New("the node returned an empty image")
-	}
-
-	if err = errors.Join(err, f.Close()); err != nil {
-		os.Remove(path) //nolint:errcheck
-
-		return "", err
-	}
-
-	return path, nil
+	return writeNew(dir, vm, ".png", r)
 }
 
 // ConsoleCommand builds the talosctl command that attaches to the serial console of a VM.

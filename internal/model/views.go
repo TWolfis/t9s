@@ -29,7 +29,7 @@ func Views() []View {
 		{Name: "profiles", Aliases: []string{"profile", "vmprofiles"}, Help: "VM hardware profiles", Fetch: fetchProfiles},
 		{Name: "pools", Aliases: []string{"pool", "storagepools"}, Help: "storage pools", Kind: KindPool, Fetch: fetchPools},
 		VolumeView(""),
-		{Name: "libraries", Aliases: []string{"library", "lib", "contentlibraries"}, Help: "content libraries", Kind: KindLibrary, Fetch: fetchLibraries},
+		{Name: "libraries", Aliases: []string{"library", "lib", "contentlibraries", "contentstores", "contentstore", "cs"}, Help: "content libraries", Kind: KindLibrary, Fetch: fetchLibraries},
 		ImageView(""),
 		{Name: "nodes", Aliases: []string{"node", "no"}, Help: "hypervisor hosts", Kind: KindNode, Fetch: fetchNode},
 		{Name: "contexts", Aliases: []string{"context", "ctx"}, Help: "talosconfig contexts", Kind: KindContext, Local: true, Fetch: fetchContexts},
@@ -188,17 +188,35 @@ func fetchLibraries(ctx context.Context, s *talos.Session, node string) (Table, 
 		return Table{}, err
 	}
 
-	t := Table{Columns: columns("NAME", "PHASE", "USER VOLUME", "PATH", "ERROR")}
+	t := Table{Columns: columns("NAME", "PHASE", ">IMAGES", ">SIZE", "USER VOLUME", "PATH", "ERROR")}
+	errs := map[string]error{}
 
 	for _, r := range list {
 		l, id := r.TypedSpec(), r.Metadata().ID()
+		count, size := Num("-", -1), Num("-", -1)
+
+		// A library that is not ready has no contents to list.
+		if l.Phase == hypervisor.ContentLibraryPhaseReady {
+			images, err := s.Images(ctx, node, id)
+			if err != nil {
+				errs["library "+id] = err
+			} else {
+				var total uint64
+				for _, img := range images {
+					total += img.Size
+				}
+
+				count, size = Count(len(images)), Size(total)
+			}
+		}
+
 		t.Rows = append(t.Rows, Row{
 			Node: node, ID: id, Refs: refOf(r), Parent: id, Health: phaseHealth(l.Phase.String(), l.Error),
-			Cells: []Cell{Text(id), Text(l.Phase.String()), Text(l.VolumeName), Text(l.Path), Text(l.Error)},
+			Cells: []Cell{Text(id), Text(l.Phase.String()), count, size, Text(l.VolumeName), Text(l.Path), Text(l.Error)},
 		})
 	}
 
-	return t, nil
+	return t, partial(errs)
 }
 
 // ImageView lists images, of one content library when library is set.

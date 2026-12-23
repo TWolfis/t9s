@@ -25,9 +25,10 @@ To add a view, write a fetch function in `internal/model/views.go` and list it i
 - `Session` is shared between goroutines and must not change after `Connect`. Copy it to change the node list.
 - Text from nodes and guests is untrusted. Pass it through `model.Clean` and `tview.Escape`, or `logWriter` for serial output, before it reaches the screen.
 - Keep secrets masked in YAML until the user asks for them. When the sensitivity of a type is unknown, mask it.
-- Every power action asks first with Cancel focused, and is refused with `-readonly`.
+- Deleting a VM rewrites the whole machine config. Keep the check that exactly one document disappears, and the no-reboot mode.
+- Every power action and delete asks first with Cancel focused, and is refused with `-readonly`.
 - Fetch functions return a usable partial table together with an error. Talos denies VM specs to anyone but `os:admin`, and the list must still work then.
-- When testing against a real host, run with `-readonly`. Do not start, stop or reboot VMs unless asked.
+- When testing against a real host, run with `-readonly`. Do not start, stop, reboot or delete VMs unless asked.
 
 ## Talos API
 

@@ -1,2 +1,4 @@
 /t9s
 *.png
+# Saved VM configs can hold secrets
+/*.yaml

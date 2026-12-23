@@ -200,7 +200,7 @@ func newDescribePage(a *App, node, vm string) *textPage {
 	})
 	sess := a.sess
 
-	p.keys = []hint{{"l", "serial log"}, {"d", "disks"}, {"c", "console"}, {"v", "vnc"}, {"p", "screenshot"}}
+	p.keys = []hint{{"l", "serial log"}, {"d", "disks"}, {"c", "console"}, {"v", "vnc"}, {"p", "screenshot"}, {"^s", "save config"}}
 
 	p.load = func(ctx context.Context) {
 		for {
@@ -241,6 +241,12 @@ func newDescribePage(a *App, node, vm string) *textPage {
 	}
 
 	p.onKey = func(ev *tcell.EventKey) *tcell.EventKey {
+		if ev.Key() == tcell.KeyCtrlS {
+			a.saveConfig(node, vm)
+
+			return nil
+		}
+
 		if ev.Key() != tcell.KeyRune {
 			return ev
 		}

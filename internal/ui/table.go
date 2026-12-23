@@ -288,9 +288,9 @@ func (p *tablePage) hints() []hint {
 
 	switch p.view.Kind {
 	case model.KindVM:
-		h = []hint{{"enter", "describe"}, {"y", "yaml"}, {"l", "serial log"}, {"d", "disks"}, {"c", "console"}, {"v", "vnc"}, {"p", "screenshot"}}
+		h = []hint{{"enter", "describe"}, {"y", "yaml"}, {"l", "serial log"}, {"d", "disks"}, {"c", "console"}, {"v", "vnc"}, {"p", "screenshot"}, {"^s", "save config"}}
 		if !p.app.cfg.ReadOnly {
-			h = append(h, hint{"S", "start"}, hint{"T", "stop"}, hint{"K", "force stop"}, hint{"R", "reboot"})
+			h = append(h, hint{"S", "start"}, hint{"T", "stop"}, hint{"K", "force stop"}, hint{"R", "reboot"}, hint{"^d", "delete"})
 		}
 
 		return h
@@ -314,6 +314,21 @@ func (p *tablePage) hints() []hint {
 }
 
 func (p *tablePage) key(ev *tcell.EventKey) *tcell.EventKey {
+	if p.view.Kind == model.KindVM {
+		if r := p.selected(); r != nil {
+			switch ev.Key() { //nolint:exhaustive
+			case tcell.KeyCtrlS:
+				p.app.saveConfig(r.Node, r.ID)
+
+				return nil
+			case tcell.KeyCtrlD:
+				p.app.deleteVM(r.Node, r.ID)
+
+				return nil
+			}
+		}
+	}
+
 	if ev.Key() != tcell.KeyRune {
 		return ev
 	}
@@ -491,6 +506,86 @@ func (a *App) power(r model.Row, action talos.PowerAction) {
 					a.flash("red", "%s %s: %s", action, r.ID, talos.Explain(err))
 				} else {
 					a.flash("green", "%s requested for %s", action, r.ID)
+				}
+			})
+		}()
+	})
+}
+
+// saveConfig writes the config of a VM to the current directory.
+func (a *App) saveConfig(node, vm string) {
+	a.flash("gray", "saving the config of %s...", vm)
+
+	sess := a.sess
+
+	go func() {
+		path, err := saveConfig(a.ctx, sess, node, vm)
+
+		a.update(a.ctx, func() {
+			if err != nil {
+				a.flash("red", "save %s: %s", vm, talos.Explain(err))
+			} else {
+				a.flash("green", "saved %s (it includes any cloud-init secrets)", path)
+			}
+		})
+	}()
+}
+
+func saveConfig(ctx context.Context, sess *talos.Session, node, vm string) (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+
+	return sess.SaveVMConfig(ctx, node, vm, dir)
+}
+
+// deleteVM asks for confirmation, then removes a VM from the machine config.
+func (a *App) deleteVM(node, vm string) {
+	if a.cfg.ReadOnly {
+		a.flash("orange", "t9s runs read-only")
+
+		return
+	}
+
+	const save, remove = "Save config and delete", "Delete"
+
+	question := fmt.Sprintf("Delete %s from node %s?\n\nThis turns it off at once and removes it from the machine config. "+
+		"Its disk files stay in the storage pool.", vm, node)
+	sess := a.sess
+
+	a.ask(question, []string{"Cancel", save, remove}, func(choice string) {
+		if choice != save && choice != remove {
+			return
+		}
+
+		a.flash("gray", "deleting %s...", vm)
+
+		go func() {
+			var (
+				path string
+				err  error
+			)
+
+			// Without a saved config there is no way back, so a failed save stops here.
+			if choice == save {
+				path, err = saveConfig(a.ctx, sess, node, vm)
+			}
+
+			if err == nil {
+				err = sess.DeleteVM(a.ctx, node, vm)
+			}
+
+			a.update(a.ctx, func() {
+				switch {
+				case err != nil && path != "":
+					a.flash("red", "delete %s: %s (config saved to %s)", vm, talos.Explain(err), path)
+				case err != nil:
+					a.flash("red", "delete %s: %s", vm, talos.Explain(err))
+				case path != "":
+					a.flash("green", "deleted %s, config saved to %s", vm, path)
+				default:
+					a.flash("green", "deleted %s", vm)
 				}
 			})
 		}()
